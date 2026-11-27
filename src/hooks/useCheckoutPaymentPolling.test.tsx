@@ -72,4 +72,11 @@ describe('bounded checkout polling', () => {
     unmount();
     await act(async () => { settle(); }); await flush(60000); expect(check).toHaveBeenCalledTimes(3);
   });
+  it('still runs an explicit manual check even when AppState is not active', async () => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'unknown' });
+    const check = jest.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useCheckoutPaymentPolling({ identity: 'c:9', eligible: true, busy: false, check }));
+    await act(async () => { await result.current.checkNow(); });
+    expect(check).toHaveBeenCalledTimes(1);
+  });
 });

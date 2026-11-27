@@ -59,6 +59,7 @@ export default function CheckoutScreen() {
   const [cashError, setCashError] = useState<DescribedFailure>();
   const [cashSubmitting, setCashSubmitting] = useState(false);
   const [qrBusy, setQrBusy] = useState(false);
+  const [lastQrCheckAt, setLastQrCheckAt] = useState<string>();
   const cashBusyRef = useRef(false);
   const qrBusyRef = useRef(false);
   const handledPaidPayment = useRef<string | undefined>(undefined);
@@ -364,8 +365,14 @@ export default function CheckoutScreen() {
     setQrBusy(true);
     try {
       const payment = await refreshQrPhPayment(qrPayment.id);
+      if (payment.status === 'pending') {
+        setLastQrCheckAt(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }));
+      } else {
+        setLastQrCheckAt(undefined);
+      }
       await showQrPayment(payment);
     } catch (error) {
+      setLastQrCheckAt(undefined);
       setQrStatus('verification'); setQrError(describeQrVerification(error));
     } finally {
       operationRef.current = false;
@@ -453,8 +460,13 @@ export default function CheckoutScreen() {
           <Text>{guidance.safety}</Text>
           {guidance.action === 'administrator' ? <Text>{guidance.label}</Text> : <AppButton
             testID={guidance.action === 'check' ? qrStatus === 'pending' ? 'refresh-qr-payment' : 'retry-qr-verification' : guidance.action === 'start' ? 'start-qrph-payment' : guidance.action === 'refresh' ? 'retry-qr-verification' : undefined}
-            label={guidance.action === 'done' ? 'Finish this sale' : guidance.label} disabled={guidance.action === 'wait' || operationBusy}
+            label={guidance.action === 'done' ? 'Finish this sale' : guidance.action === 'check' && qrBusy ? 'Checking…' : guidance.label} disabled={guidance.action === 'wait' || operationBusy}
             onPress={() => { if (guidance.action === 'check') void checkQrPayment(); else if (guidance.action === 'start') void startQrPayment(false); else if (guidance.action === 'refresh') void retryReceiptRefresh(); else if (guidance.action === 'cash-retry') void finishCash(); else if (guidance.action === 'recover' || guidance.action === 'done') void recoveryAction(() => recoverCheckout(), purchaseCancelled ? cancelledPurchaseCopy.clearNotice : undefined); }} />}
+          {guidance.action === 'check' && (qrBusy || lastQrCheckAt) ? (
+            <Text testID="qr-last-checked" accessibilityLiveRegion="polite" style={styles.helper}>
+              {qrBusy ? 'Checking payment status with PayMongo…' : `Last checked at ${lastQrCheckAt} — still waiting for payment.`}
+            </Text>
+          ) : null}
           {qrError?.reference || qrFailure?.reference || cashError?.reference ? <Text>Support code: {qrError?.reference ?? qrFailure?.reference ?? cashError?.reference}</Text> : null}
         </View> : null}
         {recoveryError && !guidance?.admin ? <Text accessibilityRole="alert">{recoveryError}</Text> : null}

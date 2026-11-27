@@ -34,7 +34,7 @@ export function useCheckoutPaymentPolling({ identity, eligible, busy, check }: {
   }, [cancel]);
   const run = useCallback(async (manual = false) => {
     const current = latest.current;
-    if (running.current || current.busy || !current.identity || !current.focused || !current.active) return;
+    if (running.current || current.busy || !current.identity || (!manual && (!current.focused || !current.active))) return;
     cancel();
     running.current = true;
     step.current = manual ? Math.max(1, step.current) : Math.min(step.current + 1, CHECKOUT_QR_POLL_DELAYS_MS.length - 1);

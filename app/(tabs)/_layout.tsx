@@ -7,10 +7,11 @@ import { useResponsive } from '@/src/hooks/useResponsive';
 import { useAuth } from '@/src/context/AuthContext';
 import { useOptionalPos } from '@/src/context/PosContext';
 import { SessionLoading } from '@/src/components/SessionLoading';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabsLayout() {
   const responsive = useResponsive();
+  const insets = useSafeAreaInsets();
   const iconSize = responsive.s(responsive.short ? 21 : 23);
   const { status, user, isAdmin, signOut } = useAuth();
   const pos = useOptionalPos();
@@ -42,10 +43,10 @@ export default function TabsLayout() {
         tabBarStyle: [
           styles.tabBar,
           {
-            height: responsive.tabBarHeight,
+            height: responsive.tabBarHeight + insets.bottom,
             paddingHorizontal: responsive.horizontalPadding,
             paddingTop: responsive.short ? 5 : 8,
-            paddingBottom: responsive.short ? 5 : 8,
+            paddingBottom: (responsive.short ? 5 : 8) + insets.bottom,
           },
         ],
         tabBarItemStyle: [styles.tabItem, { marginHorizontal: responsive.narrow ? 2 : 5 }],

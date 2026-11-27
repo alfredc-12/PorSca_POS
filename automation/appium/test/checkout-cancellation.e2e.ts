@@ -7,6 +7,7 @@ import {
   expect,
   prepareAppiumCase,
   reveal,
+  scrollToTop,
   searchAndSelect,
   tap,
   visibleText,
@@ -42,6 +43,8 @@ describe('safe server-backed checkout cancellation', () => {
     await androidDriver().hideKeyboard().catch(() => false);
     await expect(confirm).toBeEnabled();
     await tap('confirm-cancel-sale');
+    await androidDriver().pause(600);
+    await scrollToTop();
 
     const cancelledNotice = await reveal(byId('checkout-cancelled-notice'));
     await cancelledNotice.waitForDisplayed();

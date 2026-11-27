@@ -60,19 +60,27 @@ export async function tapElement(element: ReturnType<typeof byId>) {
 
 // UiAutomator exposes only the on-screen part of a scrollable screen, and a
 // focused field can hide the target behind the soft keyboard. A form control
-// further down may need the keyboard gone and a swipe before it can be tapped.
+// further down (or back near the top after scrolling) may need the keyboard gone
+// and a swipe before it can be tapped.
 export async function reveal(element: ReturnType<typeof byId>) {
   if (await element.isDisplayed().catch(() => false)) return element;
   const { width, height } = await androidDriver().getWindowSize();
   const x = Math.round(width / 2);
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await closeKeyboard();
-    if (await element.isDisplayed().catch(() => false)) return element;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     await androidDriver().execute('mobile: shell', {
       command: 'input',
-      args: ['swipe', `${x}`, `${Math.round(height * 0.7)}`, `${x}`, `${Math.round(height * 0.3)}`, '300'],
+      args: ['swipe', `${x}`, `${Math.round(height * 0.50)}`, `${x}`, `${Math.round(height * 0.22)}`, '300'],
     });
-    await androidDriver().pause(250);
+    await androidDriver().pause(300);
+    if (await element.isDisplayed().catch(() => false)) return element;
+  }
+  // Check upward as well in case the target sits above the current scroll offset.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await androidDriver().execute('mobile: shell', {
+      command: 'input',
+      args: ['swipe', `${x}`, `${Math.round(height * 0.30)}`, `${x}`, `${Math.round(height * 0.64)}`, '300'],
+    });
+    await androidDriver().pause(300);
     if (await element.isDisplayed().catch(() => false)) return element;
   }
   // Nothing was revealed: let the caller's own timeout report the failure.
@@ -85,7 +93,11 @@ export async function visibleText(element: ReturnType<typeof byId>): Promise<str
 }
 
 export async function closeKeyboard() {
-  await androidDriver().hideKeyboard().catch(() => false);
+  const driver = browser as unknown as { isKeyboardShown?: () => Promise<boolean> };
+  const shown = await driver.isKeyboardShown?.().catch(() => false);
+  if (shown) {
+    await androidDriver().hideKeyboard().catch(() => false);
+  }
 }
 
 export async function scrollToTop() {
@@ -101,7 +113,9 @@ export async function scrollToTop() {
 }
 
 export async function typeCashReceived(amount: string) {
-  await byId('cash-received-input').setValue(amount);
+  const input = await reveal(byId('cash-received-input'));
+  await input.clearValue().catch(() => undefined);
+  await input.setValue(amount);
   await closeKeyboard();
 }
 
@@ -218,12 +232,33 @@ export async function presentPhysicalBarcodeFixture(barcode: string) {
   // this smoke case waits for the native scanner to add the matching product.
   console.info(`Present barcode fixture ${barcode} to the device camera.`);
   await byText('The product is added to the cart as soon as it is recognized.').waitForDisplayed();
-  await byId('pos-search-input').waitForDisplayed();
+  await byId('pos-search-input').waitForDisplayed({ timeout: 90000 });
   await byText(productText).waitForDisplayed();
 }
 
 export async function selectTab(testId: 'tab-pos' | 'tab-inventory' | 'tab-transactions') {
-  await tap(testId);
+  await closeKeyboard();
+  const label = testId === 'tab-pos' ? 'POS' : testId === 'tab-inventory' ? 'Inventory' : 'Transactions';
+  const expected = testId === 'tab-pos'
+    ? byId('pos-search-input')
+    : testId === 'tab-inventory'
+      ? byId('inventory-search-input')
+      : byText('Transactions');
+  const byTestId = byId(testId);
+  if (await byTestId.isDisplayed().catch(() => false)) {
+    await byTestId.click();
+  } else {
+    const byLabel = byText(label);
+    await byLabel.waitForDisplayed();
+    await byLabel.click();
+  }
+  await androidDriver().pause(400);
+  if (!(await expected.isDisplayed().catch(() => false))) {
+    const fallback = byText(label);
+    if (await fallback.isDisplayed().catch(() => false)) {
+      await fallback.click();
+    }
+  }
 }
 
 export async function startCashCheckout(searchTerm = productSearch, amount = cashReceived) {
@@ -257,9 +292,9 @@ export function readMoney(value: string): number {
 }
 
 export function readStock(value: string): number {
-  const match = value.match(/\((\d+)\)/);
+  const match = value.match(/\((\d+(?:\.0+)?)\)/);
   if (!match) throw new Error(`Could not read a stock quantity from visible text: ${value}`);
-  return Number(match[1]);
+  return Math.round(Number(match[1]));
 }
 
 export function assertEqual<T>(actual: T, expected: T, message: string) {
