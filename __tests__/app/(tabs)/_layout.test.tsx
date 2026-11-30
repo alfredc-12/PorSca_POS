@@ -28,7 +28,8 @@ jest.mock('react-native-safe-area-context', () => {
   function SafeAreaView({ children, style }: { children: React.ReactNode; style?: import('react-native').StyleProp<import('react-native').ViewStyle> }) {
     return React.createElement(View, { style }, children);
   }
-  return { SafeAreaView };
+  const SafeAreaInsetsContext = React.createContext({ top: 0, right: 0, bottom: 0, left: 0 });
+  return { SafeAreaView, SafeAreaInsetsContext };
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 

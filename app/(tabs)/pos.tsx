@@ -414,7 +414,15 @@ export default function PosScreen() {
             </View>
             <View style={[styles.lineRight, { minWidth: responsive.narrow ? 94 : 108, gap: responsive.short ? 7 : 10 }]}>
               <View style={[styles.qtyControl, { minHeight: responsive.s(38) }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${line.product.name}`} style={[styles.qtyButton, { width: responsive.s(responsive.narrow ? 32 : 36), height: responsive.s(48) }]} onPress={() => decrementProduct(line.product.id)}><Text style={[styles.qtyText, { fontSize: responsive.font(20) }]}>−</Text></Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Decrease ${line.product.name}`}
+                  style={[styles.qtyButton, { width: responsive.s(responsive.narrow ? 32 : 36), height: responsive.s(48) }]}
+                  onPress={() => {
+                    decrementProduct(line.product.id);
+                    setCartNotice(undefined);
+                  }}
+                ><Text style={[styles.qtyText, { fontSize: responsive.font(20) }]}>−</Text></Pressable>
                 <Text testID="cart-quantity" style={[styles.qtyNumber, { width: responsive.s(responsive.narrow ? 30 : 35), fontSize: responsive.font(16) }]}>{line.quantity}</Text>
                 <Pressable
                   accessibilityRole="button"

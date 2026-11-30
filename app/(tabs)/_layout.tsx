@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,11 +7,13 @@ import { useResponsive } from '@/src/hooks/useResponsive';
 import { useAuth } from '@/src/context/AuthContext';
 import { useOptionalPos } from '@/src/context/PosContext';
 import { SessionLoading } from '@/src/components/SessionLoading';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
+
+const FallbackSafeAreaInsetsContext = React.createContext({ top: 0, right: 0, bottom: 0, left: 0 });
 
 export default function TabsLayout() {
   const responsive = useResponsive();
-  const insets = useSafeAreaInsets();
+  const insets = useContext(SafeAreaInsetsContext ?? FallbackSafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const iconSize = responsive.s(responsive.short ? 21 : 23);
   const { status, user, isAdmin, signOut } = useAuth();
   const pos = useOptionalPos();

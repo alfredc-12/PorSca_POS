@@ -236,6 +236,21 @@ describe('POS cart consistency', () => {
     expect(view.getByText('Your cart is ready for a new sale')).toBeTruthy();
   });
 
+  it('clears the stock limit notice when cart quantity is reduced or emptied', async () => {
+    const view = renderPos();
+
+    fireEvent.press(view.getByLabelText('seed-single'));
+    await waitFor(() => expect(view.getByText('Sardines 155g')).toBeTruthy());
+
+    fireEvent.press(view.getByLabelText('Increase Sardines 155g'));
+    await waitFor(() => expect(view.getByTestId('cart-limit-notice')).toHaveTextContent(/already has 1/));
+
+    fireEvent.press(view.getByLabelText('Decrease Sardines 155g'));
+    await waitFor(() => expect(view.queryByTestId('cart-limit-notice')).toBeNull());
+    expect(view.getByText('(0 items)')).toBeTruthy();
+    expect(view.getByText('Your cart is ready for a new sale')).toBeTruthy();
+  });
+
   it('clears the whole cart immediately and offers a five-second undo', async () => {
     jest.useFakeTimers();
     try {
