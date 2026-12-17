@@ -50,7 +50,7 @@ no captain sign-off located (zero reviews/comments on either PR).
 
 | Tier | Scope | Commands |
 |------|-------|----------|
-| T0 | Docs/markdown only, no product code | Review-only: check consistency with the documentation map in `AGENTS.md`. No automated doc-check command exists in this repo; do not invent tooling. |
+| T0 | Docs/markdown only, no product code | Review-only: check consistency with `AGENTS.md` and the authoritative doc owners in `.no-mistakes.yaml` (`document:`). No automated doc-check command exists in this repo; do not invent tooling. |
 | T1 | Small scoped code change (single target) | `npm run lint` + `npm run typecheck` + `npm run test:fast -- <target>` |
 | T2 | Default feature change | Fixed `commands.test` baseline plus targeted checks for changed behavior; broad `npm run verify` is required in CI. |
 | T3 | Checkout/payment, stock/transaction, or API-contract change | Fixed `commands.test` baseline plus targeted, already-authoritative tests for affected invariants; broad `npm run verify` remains required in CI. |

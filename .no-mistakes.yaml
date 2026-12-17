@@ -11,24 +11,51 @@ protected_paths:
   - "app.json"
   - ".github/workflows/**"
 
+document:
+  instructions: |
+    README.md owns installation and onboarding.
+    docs/WORKFLOW.md owns delivery and QA procedures.
+    docs/API-CONTRACT.md owns mobile/API integration.
+    docs/ARCHITECTURE.md owns application architecture.
+    docs/DEPLOYMENT.md owns deployment guidance.
+    Keep documentation consistent with the Laravel API.
+    Update authoritative documents instead of duplicating them.
+
 review:
   conversation: false
   path_instructions:
     - path: "src/domain/**"
-      instructions: "Check centavo math, checkout transitions, retry safety, and stock invariants."
+      instructions: |
+        Preserve monetary correctness, checkout transitions, retry safety,
+        stock invariants, and transaction consistency. Check rounding,
+        duplicate submissions, and failures.
     - path: "src/api/**"
-      instructions: "Preserve docs/API-CONTRACT.md; only Laravel may confirm payment or sale completion."
+      instructions: |
+        Preserve docs/API-CONTRACT.md; check authentication, retries,
+        idempotency, and error handling. Only Laravel may confirm payment
+        or sale completion.
     - path: "src/auth/**"
-      instructions: "Check secure token storage, current-session 401 handling, and logout isolation."
+      instructions: |
+        Check secure token storage, session expiration, current-session
+        401 handling, logout behavior, and access boundaries.
     - path: "app/checkout.tsx"
-      instructions: "Keep tender locks, uncertain-payment recovery, and duplicate-submit protection clear to the cashier."
+      instructions: |
+        Keep tender locks, uncertain-payment recovery, payment state
+        visibility, confirmation safety, and duplicate-submit protection
+        clear to the cashier.
+    - path: "app/scanner.tsx"
+      instructions: |
+        Check barcode interpretation, error handling,
+        product selection, and permission fallbacks.
 commands:
   test: "npm run test:fast -- --runTestsByPath src/domain/checkoutMachine.test.ts --passWithNoTests=false"
 
 test:
   instructions: |
     Read AGENTS.md and PROJECT_CHECKS.md; check the selected docs/API-CONTRACT.md header before any API probe.
-    Follow docs/SETUP.md; start Expo Web on a free localhost port and pair only an isolated local API with disposable data.
+    Route validation by change tier using PROJECT_CHECKS.md; follow its frozen-suite, proof-authority, and safety rules.
+    Follow docs/SETUP.md; for live browser checks, start Expo Web on a free localhost port and pair only an isolated local API with disposable data.
     Use chrome-devtools-axi, a unique CHROME_DEVTOOLS_AXI_SESSION, and default isolated Chrome to drive changed cashier flows.
-    Inspect UI and HTTP outcomes; keep practice QR non-payable and follow PROJECT_CHECKS.md safety and proof rules.
-    Report defects as no-go and unsupported/native-only checks as inconclusive with manual steps; stop only run-owned resources.
+    Inspect UI and HTTP outcomes; use only authorized, isolated test data and keep practice QR non-payable. Do not start the deprecated server/scaffold as the authoritative backend.
+    Never use phones, emulators, ADB, native builds, or device E2E; never trigger real payments or deployments or create persistent E2E scripts.
+    Report defects as no-go and unsupported/native-only checks as inconclusive with manual steps; clean up only run-owned resources.
