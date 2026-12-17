@@ -8,7 +8,7 @@ adaptive
 
 ## Stack
 
-Expo SDK 57, React Native, TypeScript, Expo Router. A small Node/Express backend is included for secret-bearing integrations such as PayMongo QR Ph.
+Expo SDK 57, React Native, TypeScript, Expo Router. Laravel is the sole backend for catalog, checkout, inventory, history, and PayMongo QR Ph integration.
 
 ## Users
 
@@ -27,14 +27,18 @@ The cashier uses one phone during normal in-person retail transactions. Product 
 - Scan product barcodes with the phone camera.
 - Add scanned products to a cart and calculate totals.
 - Prevent quantities beyond available stock.
-- Manage product name, barcode, price, and stock quantity.
+- Sign in with an individual API-managed admin or cashier account; native sessions use secure token storage.
+- Admins manage product name, barcode, price, and stock quantity; cashiers view inventory read-only.
+- Admins manage cashier accounts from the phone Users screen: create accounts, review roles and active state, deactivate, and reactivate cashiers. Cashiers cannot access this screen; the API remains the authorization authority.
+- Both roles can read all sales. Cashier permissions are fixed by role; there is no permission editor.
 - Record cash received and calculate change.
 - Support a PayMongo sandbox QR Ph integration through a backend.
 - Deduct inventory only after successful payment confirmation.
 - Record completed transactions.
+- Park an unfinished cart as an open shop-server hold and resume or cancel it later from Sales/Holds; parking never simulates a payment result and a parked sale is not auto-restored over the next cart.
 - Avoid duplicate inventory deduction for the same paid transaction.
 - Keep PayMongo secret keys out of the mobile application.
-- Current scaffold uses in-memory mock data so the Expo UI can run before persistent storage is connected.
+- After sign-in, offline in-memory data can support a catalog/cash UI demonstration, but only behind an off-by-default flag (`EXPO_PUBLIC_ALLOW_DEMO_CATALOG=1`). While that flag is off, an unreachable API produces an explicit offline state, no substituted products, and no locally recorded sale. QR Ph completion always requires Laravel confirmation.
 
 ## Brand Commitments
 

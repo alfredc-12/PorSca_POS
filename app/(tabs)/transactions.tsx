@@ -1,39 +1,36 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Screen } from '@/src/components/Screen';
+import { DataState } from '@/src/components/DataState';
 import { usePos } from '@/src/context/PosContext';
 import { PaymentMethod, Sale } from '@/src/types';
 import { colors, radius, spacing, typography } from '@/src/theme/tokens';
 import { useResponsive } from '@/src/hooks/useResponsive';
+import { filterHistory, validHistoryDate } from '@/src/domain/transactionHistory';
 
 type Filter = 'all' | 'today' | PaymentMethod;
 
 export default function TransactionsScreen() {
-  const { sales } = usePos();
+  const { sales, salesState, salesError, refreshSales, consumeSalesHandoff } = usePos();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [showFilters, setShowFilters] = useState(true);
+  const [date, setDate] = useState('');
+  const [visibleCount, setVisibleCount] = useState(50);
+  const validDate = validHistoryDate(date);
   const responsive = useResponsive();
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const today = new Date().toDateString();
-    return sales.filter((sale) => {
-      const matchesFilter = filter === 'all'
-        || (filter === 'today' && new Date(sale.createdAt).toDateString() === today)
-        || sale.paymentMethod === filter;
-      const matchesQuery = !q
-        || sale.id.toLowerCase().includes(q)
-        || sale.total.toFixed(2).includes(q)
-        || sale.items.some((item) => item.product.name.toLowerCase().includes(q));
-      return matchesFilter && matchesQuery;
-    });
-  }, [filter, query, sales]);
+  const filtered = useMemo(() => filterHistory(sales, query, filter, date), [sales, query, filter, date]);
 
   const totalSales = sales.reduce((sum, sale) => sum + sale.total, 0);
   const cashCount = sales.filter((sale) => sale.paymentMethod === 'cash').length;
   const qrCount = sales.filter((sale) => sale.paymentMethod === 'qrph').length;
+
+  React.useEffect(() => {
+    if (!consumeSalesHandoff?.()) void refreshSales();
+  }, [refreshSales, consumeSalesHandoff]);
 
   return (
     <Screen>
@@ -41,6 +38,7 @@ export default function TransactionsScreen() {
         <View style={[styles.searchBox, { minHeight: responsive.controlHeight }]}>
           <Ionicons name="search-outline" size={responsive.s(23)} color={colors.textMuted} />
           <TextInput
+            testID="transaction-search-input"
             value={query}
             onChangeText={setQuery}
             placeholder="Search receipt, product, or amount..."
@@ -90,8 +88,29 @@ export default function TransactionsScreen() {
         </View>
       ) : null}
 
+      {showFilters ? <View style={styles.searchRow}>
+        <View style={styles.searchBox}>
+          <TextInput accessibilityLabel="Transaction date YYYY-MM-DD" placeholder="Date: YYYY-MM-DD (local time)" placeholderTextColor={colors.textMuted} value={date} onChangeText={setDate} style={[styles.searchInput, { minHeight: responsive.controlHeight }]} />
+          {date ? <Pressable accessibilityLabel="Clear date filter" onPress={() => setDate('')}><Text>Clear</Text></Pressable> : null}
+        </View>
+      </View> : null}
+      {!validDate ? <Text accessibilityRole="alert">Enter a date as YYYY-MM-DD.</Text> : null}
+
+      {salesState === 'loading' ? (
+        <DataState kind="loading" title="Loading transaction history" message="Fetching completed sales from the shop server." />
+      ) : null}
+      {salesState === 'unavailable' ? (
+        <DataState
+          kind="unavailable"
+          title="Shop server unavailable"
+          message={salesError ?? 'We cannot reach the shop server. Showing the last known transaction history.'}
+          actionLabel="Retry history"
+          onAction={() => void refreshSales()}
+        />
+      ) : null}
+
       <View style={styles.list}>
-        {filtered.length === 0 ? (
+        {salesState === 'loading' ? null : filtered.length === 0 ? (
           <View style={[styles.empty, { minHeight: responsive.heightValue(0.31, 220, 300) }]}>
             <View style={[styles.emptyIcon, { width: responsive.s(62), height: responsive.s(62), borderRadius: responsive.s(20) }]}>
               <Ionicons name="receipt-outline" size={responsive.s(34)} color={colors.primary} />
@@ -99,7 +118,8 @@ export default function TransactionsScreen() {
             <Text style={[styles.emptyTitle, { fontSize: responsive.font(typography.title) }]}>{sales.length ? 'No matching transactions' : 'No sales yet'}</Text>
             <Text style={[styles.emptyText, { fontSize: responsive.font(typography.label) }]}>{sales.length ? 'Adjust the search or filters to see more receipts.' : 'Complete a checkout and the transaction will appear here automatically.'}</Text>
           </View>
-        ) : filtered.map((sale) => <TransactionRow key={sale.id} sale={sale} />)}
+        ) : filtered.slice(0, visibleCount).map((sale) => <TransactionRow key={sale.id} sale={sale} />)}
+        {filtered.length > visibleCount && salesState !== 'loading' ? <Pressable accessibilityRole="button" onPress={() => setVisibleCount(count => count + 50)} style={styles.chip}><Text style={styles.chipText}>Show more transactions ({visibleCount} of {filtered.length})</Text></Pressable> : null}
       </View>
     </Screen>
   );
@@ -132,6 +152,7 @@ function FilterChip({ label, icon, active, onPress }: { label: string; icon?: Re
   const responsive = useResponsive();
   return (
     <Pressable
+      testID={`transaction-filter-${label.toLowerCase().replace(/ /g, '-')}`}
       onPress={onPress}
       style={[
         styles.chip,
@@ -152,8 +173,12 @@ function TransactionRow({ sale }: { sale: Sale }) {
   const methodLabel = sale.paymentMethod === 'cash' ? 'Cash' : 'QR Ph / PayMongo';
 
   return (
-    <View
+    <Pressable
+      onPress={() => router.push({ pathname: '/transaction-detail', params: { id: sale.id } })}
+      accessibilityRole="button"
+      accessibilityHint="View transaction details and receipt"
       testID={`transaction-${sale.id}`}
+      accessibilityLabel={`${sale.paymentMethod === 'cash' ? 'Cash' : 'QR Ph'} transaction ${sale.id}, ${sale.status === 'paid' ? 'Completed' : sale.status}, ₱${sale.total.toFixed(2)}`}
       style={[
         styles.sale,
         {
@@ -170,6 +195,9 @@ function TransactionRow({ sale }: { sale: Sale }) {
         <Text numberOfLines={1} style={[styles.saleId, { fontSize: responsive.font(responsive.narrow ? 13.5 : 15) }]}>{sale.id}</Text>
         <Text numberOfLines={1} style={[styles.saleMeta, { fontSize: responsive.font(responsive.narrow ? 10.5 : 11.5) }]}>{formatSaleDate(sale.createdAt)}</Text>
         <View style={styles.itemsLine}><Ionicons name="bag-handle-outline" size={responsive.s(14)} color={colors.textMuted} /><Text style={[styles.saleMeta, { fontSize: responsive.font(responsive.narrow ? 10.5 : 11.5) }]}>{itemCount} {itemCount === 1 ? 'item' : 'items'}</Text></View>
+        {sale.paymentMethod === 'cash' && sale.cashReceived !== undefined ? (
+          <Text numberOfLines={1} style={[styles.saleMeta, { fontSize: responsive.font(responsive.narrow ? 10 : 10.5) }]}>Received ₱{sale.cashReceived.toFixed(2)} • Change ₱{(sale.change ?? 0).toFixed(2)}</Text>
+        ) : null}
       </View>
       {!responsive.veryNarrow ? (
         <View style={[styles.saleMiddle, { maxWidth: responsive.narrow ? 88 : 116 }]}>
@@ -188,7 +216,7 @@ function TransactionRow({ sale }: { sale: Sale }) {
         <Text style={[styles.amount, { fontSize: responsive.font(responsive.narrow ? 16 : 18) }]}>₱{sale.total.toFixed(2)}</Text>
       </View>
       <Ionicons name="ellipsis-vertical" size={responsive.s(19)} color={colors.textMuted} />
-    </View>
+    </Pressable>
   );
 }
 
